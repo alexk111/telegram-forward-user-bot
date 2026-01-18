@@ -15,6 +15,32 @@ const {EditedMessage} = require('teleproto/events/EditedMessage');
 const {CallbackQuery, CallbackQueryEvent} = require('teleproto/events/CallbackQuery');
 const {name: scriptName, version: scriptVersion} = require('./version');
 const i18n = require('./modules/i18n/i18n.config');
+const {hasDupeText, addDupeText} = require('./modules/dedupe/dedupe.js');
+
+// const test_destinations = ['telegram:channelA', 'telegram:channelB'];
+// const test_messages = [
+//   'Hello world!',
+//   'World hello!',
+//   'World 200 hello!',
+//   'World hello 200!',
+//   'World 2000 hello!',
+//   'Hello  world',
+//   'Hello world!!!!',
+//   'Hello world!',
+// ];
+
+// for (const dest of test_destinations) {
+//   for (const msg of test_messages) {
+//     if (!hasDupeText(dest, msg)) {
+//       console.log(`FORWARD ${msg} to ${dest}`);
+//       addDupeText(dest, msg);
+//     } else {
+//       console.log(`IGNORED ${msg} for ${dest}`);
+//     }
+//   }
+// }
+
+// return;
 
 const refreshIntervalDefault = 300;
 const resubscribeIntervalDefault = 60;
@@ -847,6 +873,9 @@ function forwardMessage(rule, fromPeer, sourceId, toPeer, lastProcessedId, messa
       if (rule.antiFastEditDelay > 0 && lastForwardedDelayed[rule.from.id] === undefined) {
         delete lastForwardedDelayed[rule.from.id];
       }
+
+      addDupeText(toPeer, message);
+
       log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Message is forwarded successfully!`, logAsUser);
       if (messageId > lastProcessedId) {
         lastProcessed[rule.from.id] = {id: messageId, editDate: messageEditDate};
@@ -970,6 +999,10 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
             return includesFound && excludesNotFound;
           });
         log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Result of rules check to forward: ${toForward}`, logAsUser);
+      }
+      if (toForward) {
+        toForward = !hasDupeText(entityTo, message);
+        log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Result of dupe check to forward: ${toForward}`, logAsUser);
       }
       if (toForward) {
         if (rule.processEditsOnForwarded === true && rule.antiFastEditDelay > 0) {
