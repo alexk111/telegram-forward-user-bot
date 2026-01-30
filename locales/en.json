@@ -80,5 +80,7 @@
 	"Keywords": "Keywords",
 	"Keywords in the group": "Keywords in the group",
 	"Destination topic name": "Destination topic name",
-	"Refresh": "Refresh"
+	"Refresh": "Refresh",
+	"Delay to prevent multiple forwards from multiple sources when they post the same message at the same time and the dedupe cannot do the checks yet.Set values on the source basis.": "Delay to prevent multiple forwards from multiple sources when they post the same message at the same time and the dedupe cannot do the checks yet.Set values on the source basis.",
+	"Dedupe safe check delay": "Dedupe safe check delay"
 }
