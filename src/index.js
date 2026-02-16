@@ -970,7 +970,8 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
     sourceId = Number(peerId?.channelId || peerId?.userId || peerId?.chatId || 0),
     authorId = Number(fromId?.channelId || fromId?.userId || fromId?.chatId || 0),
     message = event.message.message || '',
-    dedupMessage = `От:${event.message.fromId.userId} ${message}`,
+    // dedupMessage = `От:${authorId} ${message}`,
+    dedupMessage = message,
     messageId = event.message.id,
     messageEditDate = event.message.editDate || 0,
     messageIsString = typeof event.message.message === 'string';
