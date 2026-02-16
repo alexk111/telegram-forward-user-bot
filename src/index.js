@@ -1134,8 +1134,6 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
         }
       } else {
         log.info(`[${sourceId}, ${messageId}]: Ignored message without attachments`, logAsUser);
-        console.log(event.message.media)
-        console.log(event.message)
       }
     } else {
       log.info(`[${sourceId}, ${messageId}]: Ignored message by source owner: ${authorId}`, logAsUser);
