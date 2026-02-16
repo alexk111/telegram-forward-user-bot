@@ -3,8 +3,8 @@ import Database from 'better-sqlite3';
 
 // ---------- CONFIG ----------
 const DB_PATH = './data/messages.db';
-const MAX_SIMHASH_DISTANCE = 3;
-const MESSAGE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const MAX_SIMHASH_DISTANCE = 10;
+const MESSAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 // ----------------------------
 
 const db = new Database(DB_PATH);
@@ -13,40 +13,40 @@ const db = new Database(DB_PATH);
 db.exec(`
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    destination TEXT NOT NULL,
+    author TEXT NOT NULL,
     hash TEXT NOT NULL,
     simhash TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
 
   CREATE INDEX IF NOT EXISTS idx_dest_hash
-    ON messages(destination, hash);
+    ON messages(author, hash);
 
   CREATE INDEX IF NOT EXISTS idx_dest_time
-    ON messages(destination, created_at);
+    ON messages(author, created_at);
 `);
 
 // Prepared statements
 const insertStmt = db.prepare(`
-  INSERT INTO messages (destination, hash, simhash, created_at)
+  INSERT INTO messages (author, hash, simhash, created_at)
   VALUES (?, ?, ?, ?)
 `);
 
 const exactCheckStmt = db.prepare(`
   SELECT 1 FROM messages
-  WHERE destination = ? AND hash = ?
+  WHERE author = ? AND hash = ?
   LIMIT 1
 `);
 
 const recentSimhashesStmt = db.prepare(`
   SELECT simhash FROM messages
-  WHERE destination = ?
+  WHERE author = ?
     AND created_at > ?
 `);
 
 const cleanupStmt = db.prepare(`
   DELETE FROM messages
-  WHERE destination = ?
+  WHERE author = ?
     AND created_at < ?
 `);
 
@@ -102,37 +102,37 @@ function hamming(a, b) {
 // ---------- CORE ----------
 
 /**
- * Decide whether there was a dupe text at a specific destination
+ * Decide whether there was a dupe text at a specific author
  *
- * @param {string} destination  Unique destination ID
+ * @param {string} author  Unique author ID
  * @param {string} text         Message text
  * @returns {boolean}
  */
-export function hasDupeText(destination, text) {
-  if (!destination) {
-    throw new Error('destination is required');
+export function hasDupeText(author, text) {
+  if (!author) {
+    throw new Error('author is required');
   }
 
   const now = Date.now();
   const cutoff = now - MESSAGE_TTL_MS;
 
-  // Cleanup per destination
-  cleanupStmt.run(destination, cutoff);
+  // Cleanup per author
+  cleanupStmt.run(author, cutoff);
 
   const norm = normalize(text);
   if (!norm) return true;
 
   const h = hash(norm);
 
-  // Exact duplicate (per destination)
-  if (exactCheckStmt.get(destination, h)) {
+  // Exact duplicate (per author)
+  if (exactCheckStmt.get(author, h)) {
     return true;
   }
 
   const sh = simhash(norm);
 
-  // Near-duplicate (per destination)
-  const rows = recentSimhashesStmt.all(destination, cutoff);
+  // Near-duplicate (per author)
+  const rows = recentSimhashesStmt.all(author, cutoff);
   for (const row of rows) {
     if (hamming(BigInt(row.simhash), sh) <= MAX_SIMHASH_DISTANCE) {
       return true;
@@ -142,9 +142,9 @@ export function hasDupeText(destination, text) {
   return false;
 }
 
-export function addDupeText(destination, text) {
-  if (!destination) {
-    throw new Error('destination is required');
+export function addDupeText(author, text) {
+  if (!author) {
+    throw new Error('author is required');
   }
 
   const now = Date.now();
@@ -155,5 +155,5 @@ export function addDupeText(destination, text) {
   const h = hash(norm);
   const sh = simhash(norm);
 
-  insertStmt.run(destination, h, sh.toString(), now);
+  insertStmt.run(author, h, sh.toString(), now);
 }
