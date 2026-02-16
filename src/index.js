@@ -985,7 +985,7 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
   );
   if (typeof peerId === 'object' && fromIds.includes(sourceId)) {
     if (typeof fromId === 'object' && sourceId!==authorId) { // ignore messages by the source owner
-      if (!event.message.media) { // ignore messages without attachments
+      if (event.message.media) { // ignore messages without attachments
         const allRulesForSource = forwardRules.filter((rule) => rule.from.id === `${sourceId}`);
         for (const rule of allRulesForSource) {
           const entityFrom = rule ? getEntityById(rule.from.id) : null,
@@ -1134,6 +1134,8 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
         }
       } else {
         log.info(`[${sourceId}, ${messageId}]: Ignored message without attachments`, logAsUser);
+        console.log(event.message.media)
+        console.log(event.message)
       }
     } else {
       log.info(`[${sourceId}, ${messageId}]: Ignored message by source owner: ${authorId}`, logAsUser);
