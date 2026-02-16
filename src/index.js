@@ -985,151 +985,155 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
   );
   if (typeof peerId === 'object' && fromIds.includes(sourceId)) {
     if (typeof fromId === 'object' && sourceId!==authorId) { // ignore messages by the source owner
-      const allRulesForSource = forwardRules.filter((rule) => rule.from.id === `${sourceId}`);
-      for (const rule of allRulesForSource) {
-        const entityFrom = rule ? getEntityById(rule.from.id) : null,
-          entityTo = rule ? getEntityById(rule.to.id) : null;
-        if (
-          entityFrom !== null &&
-          entityFrom !== undefined &&
-          (rule.from.type !== 'topic' ||
-            (entityFrom.forum === true &&
-              (event.message?.replyToMsgId === rule.from.topicId ||
-                (rule.from.topicId === 1 && event.message?.replyToMsgId === undefined)))) &&
-          entityTo !== null &&
-          entityTo !== undefined
-        ) {
-          if (onEdit === false) {
-            clientAsUser.markAsRead(entityFrom, event.message).catch((err) => {
-              log.warn(`[${rule.label}, ${sourceId}, ${messageId}]: MarkAsRead error: ${stringify(err)}`, logAsUser);
-            });
-          }
-          const lastForwardedId =
-              (typeof lastForwarded[rule.from.id] === 'object' ? lastForwarded[rule.from.id].id : lastForwarded[rule.from.id]) || 0,
-            lastForwardedEditDate = typeof lastForwarded[rule.from.id] === 'object' ? lastForwarded[rule.from.id].editDate : 0,
-            lastForwardedMessage = typeof lastForwarded[rule.from.id] === 'object' ? lastForwarded[rule.from.id].message : '',
-            lastProcessedId =
-              (typeof lastProcessed[rule.from.id] === 'object' ? lastProcessed[rule.from.id].id : lastProcessed[rule.from.id]) || 0,
-            lastProcessedEditDate = typeof lastProcessed[rule.from.id] === 'object' ? lastProcessed[rule.from.id].editDate : 0,
-            lastForwardedDelayedId = lastForwardedDelayed[rule.from.id]?.id || 0,
-            lastForwardedDelayedTimeout = lastForwardedDelayed[rule.from.id]?.timeout || null;
-          let skipProcessing =
-            onEdit === true && lastProcessedId !== messageId && lastForwardedId !== messageId && lastForwardedDelayedId !== messageId;
-          let toForward = false;
-          if (onEdit === true) {
-            if (lastForwardedId === messageId && lastForwardedEditDate < messageEditDate) {
-              if (message !== lastForwardedMessage) {
-                toForward = true;
-                log.debug(
-                  `[${rule.label}, ${sourceId}, ${messageId}]: Forwarded message is edited and going to be checked by rules!`,
-                  logAsUser,
-                );
-              } else {
-                skipProcessing = true;
-                log.debug(
-                  `[${rule.label}, ${sourceId}, ${messageId}]: Forwarded message is edited but content is the same! Processing is skipped!`,
-                  logAsUser,
-                );
-              }
-            }
-            if (lastForwardedDelayedId === messageId && lastForwardedDelayedTimeout !== null) {
-              clearTimeout(lastForwardedDelayedTimeout);
-              delete lastForwardedDelayed[rule.from.id];
-              if (skipProcessing === false) {
-                toForward = true;
-                log.info(
-                  `[${rule.label}, ${sourceId}, ${messageId}]: Message is edited before anti fast edit delay! Previous version will not be forwarded!`,
-                  logAsUser,
-                );
-              }
-            }
-          }
-          let inclKeywordTriggered;
+      if (!event.message.media) { // ignore messages without attachments
+        const allRulesForSource = forwardRules.filter((rule) => rule.from.id === `${sourceId}`);
+        for (const rule of allRulesForSource) {
+          const entityFrom = rule ? getEntityById(rule.from.id) : null,
+            entityTo = rule ? getEntityById(rule.to.id) : null;
           if (
-            toForward === false &&
-            skipProcessing === false &&
-            rule.processReplyOnForwarded === true &&
-            event.message?.replyTo?.replyToMsgId !== undefined &&
-            event.message.replyTo?.replyToMsgId === lastForwardedId
+            entityFrom !== null &&
+            entityFrom !== undefined &&
+            (rule.from.type !== 'topic' ||
+              (entityFrom.forum === true &&
+                (event.message?.replyToMsgId === rule.from.topicId ||
+                  (rule.from.topicId === 1 && event.message?.replyToMsgId === undefined)))) &&
+            entityTo !== null &&
+            entityTo !== undefined
           ) {
-            toForward = true;
-            log.info(
-              `[${rule.label}, ${sourceId}, ${messageId}]: Message is a reply on the last forwarded message! Going to forward it too.`,
-              logAsUser,
-            );
-          } else if (
-            toForward === false &&
-            skipProcessing === false &&
-            messageIsString &&
-            Array.isArray(rule.keywordsGroups) &&
-            rule.keywordsGroups.length > 0
-          ) {
-            const messageLC = message.toLowerCase();
-            toForward =
-              toForward ||
-              rule.keywordsGroups.some((keywordsGroup) => {
-                const includes = keywordsGroup.keywords.filter((item) => item.include === true).map((item) => item.keyword.toLowerCase()),
-                  excludes = keywordsGroup.keywords.filter((item) => item.include === false).map((item) => item.keyword.toLowerCase());
-                let includesFound = false;
-                if (keywordsGroup.includeAll === true) {
-                  includesFound = includes.length === 0 || includes.every((item) => messageLC.includes(item));
-                  log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: All includes are found: ${includesFound}`, logAsUser);
-                } else {
-                  if (includes.length > 0) {
-                    inclKeywordTriggered = includes.find((item) => messageLC.includes(item));
-                    includesFound = inclKeywordTriggered !== undefined;
-                    // includesFound = includes.some((item) => messageLC.includes(item));
-                  } else {
-                    includesFound = true;
-                  }
-                  log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: Some includes are found: ${includesFound}`, logAsUser);
-                }
-                const excludesNotFound = excludes.length === 0 || excludes.find((item) => messageLC.includes(item)) === undefined;
-                log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: No any exclude is found: ${excludesNotFound}`, logAsUser);
-                return includesFound && excludesNotFound;
+            if (onEdit === false) {
+              clientAsUser.markAsRead(entityFrom, event.message).catch((err) => {
+                log.warn(`[${rule.label}, ${sourceId}, ${messageId}]: MarkAsRead error: ${stringify(err)}`, logAsUser);
               });
-            log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Result of rules check to forward: ${toForward}`, logAsUser);
-          }
-          const contactId = event.message.fromId?.userId;
-          const notifMsg = `https://t.me/${entityFrom.username ? entityFrom.username : 'c/' + entityFrom.id}/${messageId}\n\n"${inclKeywordTriggered || ''}"\n\n${message.length > 2000 ? message.slice(0, 2000) + '...' : message}\n\nКонтакт: ${contactId ? 'tg://openmessage?user_id=' + contactId : ''}`;
-          if (toForward) {
-            toForward = !hasDupeText(entityTo.id.toString(), dedupMessage);
-            log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Result of dupe check to forward: ${toForward}`, logAsUser);
-          }
-          if (toForward) {
-            if (rule.processEditsOnForwarded === true && rule.antiFastEditDelay > 0) {
-              log.debug(
-                `[${rule.label}, ${sourceId}, ${messageId}]: Message is going to be forwarded in ${rule.antiFastEditDelay} seconds!`,
-                logAsUser,
-              );
-              lastForwardedDelayed[rule.from.id] = {
-                id: messageId,
-                timeout: setTimeout(() => {
-                  delete lastForwardedDelayed[rule.from.id];
-                  // forwardMessage(rule, peerId, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
-                  sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
-                }, rule.antiFastEditDelay * 1000),
-              };
-            } else if (rule.dedupeDelay > 0) {
-              log.debug(
-                `[${rule.label}, ${sourceId}, ${messageId}]: Message is going to be forwarded in ${rule.dedupeDelay} seconds!`,
-                logAsUser,
-              );
-              setTimeout(() => {
-                sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
-              }, rule.dedupeDelay * 1000);
-            } else {
-              // forwardMessage(rule, peerId, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
-              sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
             }
-          } else {
-            log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: Message is not forwarded! See reasons above.`, logAsUser);
-            if (messageId > lastProcessedId || (messageId === lastProcessedId && messageEditDate > lastProcessedEditDate)) {
-              lastProcessed[rule.from.id] = {id: messageId, editDate: messageEditDate || 0};
-              cache.setItem('lastProcessed', lastProcessed);
+            const lastForwardedId =
+                (typeof lastForwarded[rule.from.id] === 'object' ? lastForwarded[rule.from.id].id : lastForwarded[rule.from.id]) || 0,
+              lastForwardedEditDate = typeof lastForwarded[rule.from.id] === 'object' ? lastForwarded[rule.from.id].editDate : 0,
+              lastForwardedMessage = typeof lastForwarded[rule.from.id] === 'object' ? lastForwarded[rule.from.id].message : '',
+              lastProcessedId =
+                (typeof lastProcessed[rule.from.id] === 'object' ? lastProcessed[rule.from.id].id : lastProcessed[rule.from.id]) || 0,
+              lastProcessedEditDate = typeof lastProcessed[rule.from.id] === 'object' ? lastProcessed[rule.from.id].editDate : 0,
+              lastForwardedDelayedId = lastForwardedDelayed[rule.from.id]?.id || 0,
+              lastForwardedDelayedTimeout = lastForwardedDelayed[rule.from.id]?.timeout || null;
+            let skipProcessing =
+              onEdit === true && lastProcessedId !== messageId && lastForwardedId !== messageId && lastForwardedDelayedId !== messageId;
+            let toForward = false;
+            if (onEdit === true) {
+              if (lastForwardedId === messageId && lastForwardedEditDate < messageEditDate) {
+                if (message !== lastForwardedMessage) {
+                  toForward = true;
+                  log.debug(
+                    `[${rule.label}, ${sourceId}, ${messageId}]: Forwarded message is edited and going to be checked by rules!`,
+                    logAsUser,
+                  );
+                } else {
+                  skipProcessing = true;
+                  log.debug(
+                    `[${rule.label}, ${sourceId}, ${messageId}]: Forwarded message is edited but content is the same! Processing is skipped!`,
+                    logAsUser,
+                  );
+                }
+              }
+              if (lastForwardedDelayedId === messageId && lastForwardedDelayedTimeout !== null) {
+                clearTimeout(lastForwardedDelayedTimeout);
+                delete lastForwardedDelayed[rule.from.id];
+                if (skipProcessing === false) {
+                  toForward = true;
+                  log.info(
+                    `[${rule.label}, ${sourceId}, ${messageId}]: Message is edited before anti fast edit delay! Previous version will not be forwarded!`,
+                    logAsUser,
+                  );
+                }
+              }
+            }
+            let inclKeywordTriggered;
+            if (
+              toForward === false &&
+              skipProcessing === false &&
+              rule.processReplyOnForwarded === true &&
+              event.message?.replyTo?.replyToMsgId !== undefined &&
+              event.message.replyTo?.replyToMsgId === lastForwardedId
+            ) {
+              toForward = true;
+              log.info(
+                `[${rule.label}, ${sourceId}, ${messageId}]: Message is a reply on the last forwarded message! Going to forward it too.`,
+                logAsUser,
+              );
+            } else if (
+              toForward === false &&
+              skipProcessing === false &&
+              messageIsString &&
+              Array.isArray(rule.keywordsGroups) &&
+              rule.keywordsGroups.length > 0
+            ) {
+              const messageLC = message.toLowerCase();
+              toForward =
+                toForward ||
+                rule.keywordsGroups.some((keywordsGroup) => {
+                  const includes = keywordsGroup.keywords.filter((item) => item.include === true).map((item) => item.keyword.toLowerCase()),
+                    excludes = keywordsGroup.keywords.filter((item) => item.include === false).map((item) => item.keyword.toLowerCase());
+                  let includesFound = false;
+                  if (keywordsGroup.includeAll === true) {
+                    includesFound = includes.length === 0 || includes.every((item) => messageLC.includes(item));
+                    log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: All includes are found: ${includesFound}`, logAsUser);
+                  } else {
+                    if (includes.length > 0) {
+                      inclKeywordTriggered = includes.find((item) => messageLC.includes(item));
+                      includesFound = inclKeywordTriggered !== undefined;
+                      // includesFound = includes.some((item) => messageLC.includes(item));
+                    } else {
+                      includesFound = true;
+                    }
+                    log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: Some includes are found: ${includesFound}`, logAsUser);
+                  }
+                  const excludesNotFound = excludes.length === 0 || excludes.find((item) => messageLC.includes(item)) === undefined;
+                  log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: No any exclude is found: ${excludesNotFound}`, logAsUser);
+                  return includesFound && excludesNotFound;
+                });
+              log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Result of rules check to forward: ${toForward}`, logAsUser);
+            }
+            const contactId = event.message.fromId?.userId;
+            const notifMsg = `https://t.me/${entityFrom.username ? entityFrom.username : 'c/' + entityFrom.id}/${messageId}\n\n"${inclKeywordTriggered || ''}"\n\n${message.length > 2000 ? message.slice(0, 2000) + '...' : message}\n\nКонтакт: ${contactId ? 'tg://openmessage?user_id=' + contactId : ''}`;
+            if (toForward) {
+              toForward = !hasDupeText(entityTo.id.toString(), dedupMessage);
+              log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Result of dupe check to forward: ${toForward}`, logAsUser);
+            }
+            if (toForward) {
+              if (rule.processEditsOnForwarded === true && rule.antiFastEditDelay > 0) {
+                log.debug(
+                  `[${rule.label}, ${sourceId}, ${messageId}]: Message is going to be forwarded in ${rule.antiFastEditDelay} seconds!`,
+                  logAsUser,
+                );
+                lastForwardedDelayed[rule.from.id] = {
+                  id: messageId,
+                  timeout: setTimeout(() => {
+                    delete lastForwardedDelayed[rule.from.id];
+                    // forwardMessage(rule, peerId, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
+                    sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
+                  }, rule.antiFastEditDelay * 1000),
+                };
+              } else if (rule.dedupeDelay > 0) {
+                log.debug(
+                  `[${rule.label}, ${sourceId}, ${messageId}]: Message is going to be forwarded in ${rule.dedupeDelay} seconds!`,
+                  logAsUser,
+                );
+                setTimeout(() => {
+                  sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
+                }, rule.dedupeDelay * 1000);
+              } else {
+                // forwardMessage(rule, peerId, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
+                sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
+              }
+            } else {
+              log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: Message is not forwarded! See reasons above.`, logAsUser);
+              if (messageId > lastProcessedId || (messageId === lastProcessedId && messageEditDate > lastProcessedEditDate)) {
+                lastProcessed[rule.from.id] = {id: messageId, editDate: messageEditDate || 0};
+                cache.setItem('lastProcessed', lastProcessed);
+              }
             }
           }
         }
+      } else {
+        log.info(`[${sourceId}, ${messageId}]: Ignored message without attachments`, logAsUser);
       }
     } else {
       log.info(`[${sourceId}, ${messageId}]: Ignored message by source owner: ${authorId}`, logAsUser);
