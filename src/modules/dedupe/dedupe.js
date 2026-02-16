@@ -13,40 +13,40 @@ const db = new Database(DB_PATH);
 db.exec(`
   CREATE TABLE IF NOT EXISTS messages (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    author TEXT NOT NULL,
+    destination TEXT NOT NULL,
     hash TEXT NOT NULL,
     simhash TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );
 
   CREATE INDEX IF NOT EXISTS idx_dest_hash
-    ON messages(author, hash);
+    ON messages(destination, hash);
 
   CREATE INDEX IF NOT EXISTS idx_dest_time
-    ON messages(author, created_at);
+    ON messages(destination, created_at);
 `);
 
 // Prepared statements
 const insertStmt = db.prepare(`
-  INSERT INTO messages (author, hash, simhash, created_at)
+  INSERT INTO messages (destination, hash, simhash, created_at)
   VALUES (?, ?, ?, ?)
 `);
 
 const exactCheckStmt = db.prepare(`
   SELECT 1 FROM messages
-  WHERE author = ? AND hash = ?
+  WHERE destination = ? AND hash = ?
   LIMIT 1
 `);
 
 const recentSimhashesStmt = db.prepare(`
   SELECT simhash FROM messages
-  WHERE author = ?
+  WHERE destination = ?
     AND created_at > ?
 `);
 
 const cleanupStmt = db.prepare(`
   DELETE FROM messages
-  WHERE author = ?
+  WHERE destination = ?
     AND created_at < ?
 `);
 
@@ -102,37 +102,37 @@ function hamming(a, b) {
 // ---------- CORE ----------
 
 /**
- * Decide whether there was a dupe text at a specific author
+ * Decide whether there was a dupe text at a specific destination
  *
- * @param {string} author  Unique author ID
+ * @param {string} destination  Unique destination ID
  * @param {string} text         Message text
  * @returns {boolean}
  */
-export function hasDupeText(author, text) {
-  if (!author) {
-    throw new Error('author is required');
+export function hasDupeText(destination, text) {
+  if (!destination) {
+    throw new Error('destination is required');
   }
 
   const now = Date.now();
   const cutoff = now - MESSAGE_TTL_MS;
 
-  // Cleanup per author
-  cleanupStmt.run(author, cutoff);
+  // Cleanup per destination
+  cleanupStmt.run(destination, cutoff);
 
   const norm = normalize(text);
   if (!norm) return true;
 
   const h = hash(norm);
 
-  // Exact duplicate (per author)
-  if (exactCheckStmt.get(author, h)) {
+  // Exact duplicate (per destination)
+  if (exactCheckStmt.get(destination, h)) {
     return true;
   }
 
   const sh = simhash(norm);
 
-  // Near-duplicate (per author)
-  const rows = recentSimhashesStmt.all(author, cutoff);
+  // Near-duplicate (per destination)
+  const rows = recentSimhashesStmt.all(destination, cutoff);
   for (const row of rows) {
     if (hamming(BigInt(row.simhash), sh) <= MAX_SIMHASH_DISTANCE) {
       return true;
@@ -142,9 +142,9 @@ export function hasDupeText(author, text) {
   return false;
 }
 
-export function addDupeText(author, text) {
-  if (!author) {
-    throw new Error('author is required');
+export function addDupeText(destination, text) {
+  if (!destination) {
+    throw new Error('destination is required');
   }
 
   const now = Date.now();
@@ -155,5 +155,5 @@ export function addDupeText(author, text) {
   const h = hash(norm);
   const sh = simhash(norm);
 
-  insertStmt.run(author, h, sh.toString(), now);
+  insertStmt.run(destination, h, sh.toString(), now);
 }

@@ -882,10 +882,10 @@ function updateForwardListeners(force = false) {
 }
 
 // eslint-disable-next-line sonarjs/sonar-max-params
-function sendMessage(rule, sourceId, authorId, toPeer, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMessage) {
+function sendMessage(rule, sourceId, toPeer, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMessage) {
   // check once again for messages that could be insta-sent in multiple sources
-  if (hasDupeText(authorId.toString(), dedupMessage)) {
-    log.info(`[DEDUPE] [${rule.label}, ${sourceId}, ${authorId}, ${messageId}]: Prevented message sending!`, logAsUser);
+  if (hasDupeText(toPeer.id.toString(), dedupMessage)) {
+    log.info(`[DEDUPE] [${rule.label}, ${sourceId}, ${messageId}]: Prevented message sending!`, logAsUser);
     return;
   }
 
@@ -909,7 +909,7 @@ function sendMessage(rule, sourceId, authorId, toPeer, lastProcessedId, messageI
         delete lastForwardedDelayed[rule.from.id];
       }
 
-      addDupeText(authorId.toString(), dedupMessage);
+      addDupeText(toPeer.id.toString(), dedupMessage);
 
       log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Message successfully sent!`, logAsUser);
       if (messageId > lastProcessedId) {
@@ -925,7 +925,7 @@ function sendMessage(rule, sourceId, authorId, toPeer, lastProcessedId, messageI
 }
 
 // eslint-disable-next-line sonarjs/sonar-max-params
-function forwardMessage(rule, fromPeer, sourceId, authorId, toPeer, lastProcessedId, messageId, message, messageEditDate, dedupMessage) {
+function forwardMessage(rule, fromPeer, sourceId, toPeer, lastProcessedId, messageId, message, messageEditDate, dedupMessage) {
   const forwardMessageInput = {
     fromPeer: fromPeer,
     id: [messageId],
@@ -949,7 +949,7 @@ function forwardMessage(rule, fromPeer, sourceId, authorId, toPeer, lastProcesse
         delete lastForwardedDelayed[rule.from.id];
       }
 
-      addDupeText(authorId.toString(), dedupMessage);
+      addDupeText(toPeer.id.toString(), dedupMessage);
 
       log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Message is forwarded successfully!`, logAsUser);
       if (messageId > lastProcessedId) {
@@ -1093,7 +1093,7 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
           const contactId = event.message.fromId?.userId;
           const notifMsg = `https://t.me/${entityFrom.username ? entityFrom.username : 'c/' + entityFrom.id}/${messageId}\n\n"${inclKeywordTriggered || ''}"\n\n${message.length > 2000 ? message.slice(0, 2000) + '...' : message}\n\nКонтакт: ${contactId ? 'tg://openmessage?user_id=' + contactId : ''}`;
           if (toForward) {
-            toForward = !hasDupeText(authorId.toString(), dedupMessage);
+            toForward = !hasDupeText(entityTo.id.toString(), dedupMessage);
             log.info(`[${rule.label}, ${sourceId}, ${messageId}]: Result of dupe check to forward: ${toForward}`, logAsUser);
           }
           if (toForward) {
@@ -1106,32 +1106,21 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
                 id: messageId,
                 timeout: setTimeout(() => {
                   delete lastForwardedDelayed[rule.from.id];
-                  // forwardMessage(rule, peerId, sourceId, authorId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
-                  sendMessage(
-                    rule,
-                    sourceId,
-                    authorId,
-                    entityTo,
-                    lastProcessedId,
-                    messageId,
-                    message,
-                    messageEditDate,
-                    dedupMessage,
-                    notifMsg,
-                  );
+                  // forwardMessage(rule, peerId, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
+                  sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
                 }, rule.antiFastEditDelay * 1000),
               };
-            } else if (rule.dedupeDelay>0) {
+            } else if (rule.dedupeDelay > 0) {
               log.debug(
                 `[${rule.label}, ${sourceId}, ${messageId}]: Message is going to be forwarded in ${rule.dedupeDelay} seconds!`,
                 logAsUser,
               );
               setTimeout(() => {
-                sendMessage(rule, sourceId, authorId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
+                sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
               }, rule.dedupeDelay * 1000);
             } else {
-              // forwardMessage(rule, peerId, sourceId, authorId,entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
-              sendMessage(rule, sourceId, authorId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
+              // forwardMessage(rule, peerId, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
+              sendMessage(rule, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
             }
           } else {
             log.debug(`[${rule.label}, ${sourceId}, ${messageId}]: Message is not forwarded! See reasons above.`, logAsUser);
