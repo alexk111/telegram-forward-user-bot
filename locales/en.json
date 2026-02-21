@@ -82,5 +82,9 @@
 	"Destination topic name": "Destination topic name",
 	"Refresh": "Refresh",
 	"Delay to prevent multiple forwards from multiple sources when they post the same message at the same time and the dedupe cannot do the checks yet.Set values on the source basis.": "Delay to prevent multiple forwards from multiple sources when they post the same message at the same time and the dedupe cannot do the checks yet.Set values on the source basis.",
-	"Dedupe safe check delay": "Dedupe safe check delay"
+	"Dedupe safe check delay": "Dedupe safe check delay",
+	"Type of Dup. Dest.": "Type of Dup. Dest.",
+	"Type of destination for duplicates, i.e. chat/group/channel": "Type of destination for duplicates, i.e. chat/group/channel",
+	"Dup. Dest. chat": "Dup. Dest. chat",
+	"Duplicates Destination chat/group/channel name": "Duplicates Destination chat/group/channel name"
 }

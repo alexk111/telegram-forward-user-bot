@@ -4,7 +4,7 @@ import Database from 'better-sqlite3';
 // ---------- CONFIG ----------
 const DB_PATH = './data/messages.db';
 const MAX_SIMHASH_DISTANCE = 10;
-const MESSAGE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const MESSAGE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 // ----------------------------
 
 const db = new Database(DB_PATH);
