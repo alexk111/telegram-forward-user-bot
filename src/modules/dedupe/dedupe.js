@@ -52,6 +52,11 @@ const cleanupStmt = db.prepare(`
     AND created_at < ?
 `);
 
+const resetDestStmt = db.prepare(`
+  DELETE FROM messages
+  WHERE destination = ?
+`);
+
 // ---------- UTILS ----------
 
 function normalize(text) {
@@ -164,4 +169,12 @@ export function addDupeText(destination, text) {
   const sh = simhash(norm);
 
   insertStmt.run(destination, h, sh.toString(), now);
+}
+
+export function resetDest(destination) {
+  if (!destination) {
+    throw new Error('destination is required');
+  }
+
+  resetDestStmt.run(destination);
 }

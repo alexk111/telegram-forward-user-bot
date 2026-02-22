@@ -17,7 +17,7 @@ const {name: scriptName, version: scriptVersion} = require('./version');
 const i18n = require('./modules/i18n/i18n.config');
 const {hasDupeText, addDupeText} = require('./modules/dedupe/dedupe.js');
 
-// const test_authors = ['1234', 5678];
+// const test_authors = ['1'];
 // const test_messages = [
 //   'Hello world!',
 //   'Hello worlds!',
@@ -40,14 +40,16 @@ const {hasDupeText, addDupeText} = require('./modules/dedupe/dedupe.js');
 //   'Hello world!!!!',
 //   'Hello world!',
 // ];
+// const {resetDest} = require('./modules/dedupe/dedupe.js');
 
 // for (const author of test_authors) {
+//   resetDest(author);
 //   for (const msg of test_messages) {
 //     if (!hasDupeText(author, msg)) {
-//       console.log(`FORWARD from ${author}: ${msg}`);
+//       console.log(`FORWARD from ${author}: ${msg.substring(0, 50)}`);
 //       addDupeText(author, msg);
 //     } else {
-//       console.log(`IGNORE from ${author}: ${msg}`);
+//       console.log(`IGNORE from ${author}: ${msg.substring(0, 50)}`);
 //     }
 //   }
 // }
@@ -1029,7 +1031,15 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
   );
   if (typeof peerId === 'object' && fromIds.includes(sourceId)) {
     if (typeof fromId === 'object' && sourceId!==authorId) { // ignore messages by the source owner
-      if (event.message.media) { // ignore messages without attachments
+      if (
+        event.message.media &&
+        (event.message.media.photo ||
+          event.message.media.video ||
+          event.message.media.document ||
+          event.message.media.round ||
+          event.message.media.alt_documents)
+      ) {
+        // ignore messages without attachments
         const allRulesForSource = forwardRules.filter((rule) => rule.from.id === `${sourceId}`);
         for (const rule of allRulesForSource) {
           const entityFrom = rule ? getEntityById(rule.from.id) : null,
@@ -1149,7 +1159,18 @@ function onMessageToForward(event, onRefresh = false, onEdit = false) {
                   timeout: setTimeout(() => {
                     delete lastForwardedDelayed[rule.from.id];
                     // forwardMessage(rule, peerId, sourceId, entityTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage);
-                    sendMessageIfNoDup(rule, sourceId, entityTo, entityDupTo, lastProcessedId, messageId, message, messageEditDate, dedupMessage, notifMsg);
+                    sendMessageIfNoDup(
+                      rule,
+                      sourceId,
+                      entityTo,
+                      entityDupTo,
+                      lastProcessedId,
+                      messageId,
+                      message,
+                      messageEditDate,
+                      dedupMessage,
+                      notifMsg,
+                    );
                   }, rule.antiFastEditDelay * 1000),
                 };
               } else if (rule.dedupeDelay > 0) {
