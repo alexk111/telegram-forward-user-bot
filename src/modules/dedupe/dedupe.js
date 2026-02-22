@@ -5,6 +5,8 @@ import Database from 'better-sqlite3';
 const DB_PATH = './data/messages.db';
 const MAX_SIMHASH_DISTANCE = 10;
 const MESSAGE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const SMALLMSG_MAXLEN = 50;
+const SMALLMSG_MAX_SIMHASH_DISTANCE = 3;
 // ----------------------------
 
 const db = new Database(DB_PATH);
@@ -131,10 +133,16 @@ export function hasDupeText(destination, text) {
 
   const sh = simhash(norm);
 
+  // Set less sensitive dup-coef for small messages
+  let max_simhash = MAX_SIMHASH_DISTANCE;
+  if (norm.length<SMALLMSG_MAXLEN) {
+    max_simhash = SMALLMSG_MAX_SIMHASH_DISTANCE;
+  }
+
   // Near-duplicate (per destination)
   const rows = recentSimhashesStmt.all(destination, cutoff);
   for (const row of rows) {
-    if (hamming(BigInt(row.simhash), sh) <= MAX_SIMHASH_DISTANCE) {
+    if (hamming(BigInt(row.simhash), sh) <= max_simhash) {
       return true;
     }
   }
