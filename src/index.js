@@ -929,8 +929,9 @@ function sendMessageIfNoDup(rule, sourceId, toPeer, toDupPeer, lastProcessedId, 
   const isDupe = hasDupeText(toPeer.id.toString(), dedupMessage);
   if (isDupe) {
     log.info(`[DEDUPE] [${rule.label}, ${sourceId}, ${messageId}]: Prevented message sending!`, logAsUser);
-    targetPeer = toDupPeer;
-    // return;
+    // Uncomment #1 and comment #2 - if need to forward duplicates into a separate target
+    // /* #1 */ targetPeer = toDupPeer;
+    /* #2 */ return;
   }
 
   const sendMessageInput = {
